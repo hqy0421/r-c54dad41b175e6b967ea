@@ -40,12 +40,25 @@ def _number(cells, name, line):
     return int(value)
 
 
+READING_COLUMNS = ("start", "end", "before_um", "trial_um", "tape_mm")
+
+
+def _tape(cells, line):
+    value = cells["tape_mm"]
+    if not value:
+        return None
+    if not re.fullmatch(r"[0-9]{1,6}", value) or int(value) < 1:
+        raise ValueError(f"Line {line}: tape_mm must be a positive whole number, or blank when the back is flat.")
+    return int(value)
+
+
 def intake(name, height, saddle, readings, losses):
     integer(height, 20, 400, "Spine")
-    before = _read_table(readings, ("start", "end", "before_um", "trial_um"), 150)
+    before = _read_table(readings, READING_COLUMNS, 150)
     damaged = _read_table(losses, ("key", "leaf", "start", "end", "depth"), 130)
     read = [
-        {key: _number(cells, key, number) for key in cells}
+        {**{key: _number(cells, key, number) for key in ("start", "end", "before_um", "trial_um")},
+         "tape_mm": _tape(cells, number)}
         for number, cells in before
     ]
     damage = [
@@ -59,8 +72,11 @@ def csv_text(survey, kind):
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n")
     if kind == "readings":
-        writer.writerow(("start", "end", "before_um", "trial_um"))
-        writer.writerows((r.start, r.end, r.before_um, r.trial_um) for r in survey.readings)
+        writer.writerow(READING_COLUMNS)
+        writer.writerows(
+            (r.start, r.end, r.before_um, r.trial_um, "" if r.tape_mm is None else r.tape_mm)
+            for r in survey.readings
+        )
     elif kind == "losses":
         writer.writerow(("key", "leaf", "start", "end", "depth"))
         writer.writerows((r.key, r.leaf, r.start, r.end, r.depth) for r in survey.losses)

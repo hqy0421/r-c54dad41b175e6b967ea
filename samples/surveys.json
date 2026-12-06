@@ -101,5 +101,56 @@
         "depth": 5
       }
     ]
+  },
+  {
+    "name": "Arched parish roll",
+    "height": 150,
+    "saddle": 15,
+    "readings": [
+      {
+        "start": 0,
+        "end": 60,
+        "before_um": 610,
+        "trial_um": 760,
+        "tape_mm": 66
+      },
+      {
+        "start": 60,
+        "end": 100,
+        "before_um": 240,
+        "trial_um": 760,
+        "tape_mm": 39
+      },
+      {
+        "start": 100,
+        "end": 150,
+        "before_um": 580,
+        "trial_um": 700,
+        "tape_mm": 57
+      }
+    ],
+    "losses": [
+      {
+        "key": "A12",
+        "leaf": "Leaf 12",
+        "start": 50,
+        "end": 68,
+        "depth": 4
+      },
+      {
+        "key": "A31",
+        "leaf": "Leaf 31",
+        "start": 66,
+        "end": 84,
+        "depth": 6
+      },
+      {
+        "key": "A40",
+        "leaf": "Leaf 40",
+        "start": 112,
+        "end": 130,
+        "depth": 3
+      }
+    ]
   }
 ]

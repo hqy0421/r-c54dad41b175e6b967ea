@@ -1,6 +1,7 @@
 """Draft guard and lining blanks and validate each against its material."""
 
 from dataclasses import dataclass
+from math import ceil
 
 from bookmend.casework import RESERVE_UM, Loss, Material, Survey
 
@@ -14,13 +15,20 @@ class Part:
     width: int
     material: Material
     problems: tuple[str, ...]
+    cut_mm: float = 0.0
 
     @property
     def length(self) -> int:
+        """Physical blank length measured along the arched back (contact mm)."""
+        return max(0, ceil(self.cut_mm))
+
+    @property
+    def axis_length(self) -> int:
+        """Straight-rule extent used to locate the blank on the spine map."""
         return self.end - self.start
 
 
-def _blank(key, role, start, end, width, material, tension, reversible, problems=()):
+def _blank(key, role, start, end, width, material, tension, reversible, cut_mm, problems=()):
     issues = list(problems)
     if material.role != role:
         issues.append("Stock is rated for a different kind of blank.")
@@ -30,15 +38,19 @@ def _blank(key, role, start, end, width, material, tension, reversible, problems
         issues.append("Stock rating is below the selected tension.")
     if reversible and not material.reversible:
         issues.append("Stock cannot be released by the bench's reversible method.")
-    if end - start > material.long_mm or width > material.cross_mm:
+    if ceil(cut_mm) > material.long_mm or width > material.cross_mm:
         issues.append("Blank exceeds the available stock dimensions.")
-    return Part(key, role, start, end, width, material, tuple(issues))
+    return Part(key, role, start, end, width, material, tuple(issues), cut_mm)
 
 
 def cut_guard(
     survey: Survey, loss: Loss, material: Material, lap: int, tension: str, reversible: bool,
 ) -> Part:
+    # The blank sits at the same straight-rule positions the bench trial uses,
+    # but its cut length is the soft-tape length of its own intervals plus the
+    # two physical laps.  A single scale over the whole volume is never used.
     start, end = loss.start - lap, loss.end + lap
+    cut_mm = survey.contact_span(loss.start, loss.end) + 2 * lap
     problems = []
     if lap < 3:
         problems.append("Guard needs at least 3 mm of lap.")
@@ -46,11 +58,12 @@ def cut_guard(
         problems.append("Full end laps do not fit between head and tail.")
     return _blank(
         loss.key, "guard", start, end, loss.depth + lap,
-        material, tension, reversible, problems,
+        material, tension, reversible, cut_mm, problems,
     )
 
 
 def cut_lining(survey: Survey, material: Material, tension: str, reversible: bool) -> Part:
     return _blank(
-        "lining", "lining", 0, survey.height, survey.saddle, material, tension, reversible,
+        "lining", "lining", 0, survey.height, survey.saddle,
+        material, tension, reversible, survey.contact_position(survey.height),
     )

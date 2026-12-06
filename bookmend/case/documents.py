@@ -92,12 +92,16 @@ def survey_from(raw):
     height = integer(raw["height"], 20, 400, "Spine height")
     readings = []
     for row in list_value(raw["readings"], 150, "Clearance intervals"):
-        object_value(row, ("start", "end", "before_um", "trial_um"), "Clearance interval")
+        object_value(row, ("start", "end", "before_um", "trial_um", "tape_mm"), "Clearance interval")
+        tape_mm = row["tape_mm"]
+        if tape_mm is not None:
+            tape_mm = integer(tape_mm, 1, 5000, "Soft-tape length")
         readings.append(Reading(
             integer(row["start"], 0, height - 1, "Interval start"),
             integer(row["end"], 1, height, "Interval end"),
             integer(row["before_um"], 0, 5000, "Before reading"),
             integer(row["trial_um"], 0, 5000, "Trial reading"),
+            tape_mm,
         ))
     losses = []
     for row in list_value(raw["losses"], 130, "Losses"):
@@ -148,8 +152,8 @@ def _unpack(raw):
     working = survey_from(raw["working"])
     if (source.height, source.saddle) != (working.height, working.saddle):
         raise ValueError("Original and working surveys must describe the same spine.")
-    if [(row.start, row.end, row.before_um) for row in source.readings] != [
-            (row.start, row.end, row.before_um) for row in working.readings]:
+    if [(row.start, row.end, row.before_um, row.tape_mm) for row in source.readings] != [
+            (row.start, row.end, row.before_um, row.tape_mm) for row in working.readings]:
         raise ValueError("Working survey does not retain the original readings.")
     if [(item.key, item.leaf) for item in source.losses] != [(item.key, item.leaf) for item in working.losses]:
         raise ValueError("Original leaf references and loss identities must be retained.")

@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from bookmend.casework import RESERVE_UM, load_bench
-from bookmend.job import Job
+from bookmend.case.job import Job
 from bookmend.worksheet import write_sheet
 from bookmend.case.documents import CaseNotes, open_case
 from bookmend.case.handoff import ReturnBook
@@ -230,8 +230,8 @@ class BenchWindow(ttk.Frame):
         self.parts.tag_configure("issue", foreground=RED)
         self.parts.tag_configure("ok", foreground=INK)
         columns = (
-            ("part", "Part / location", 140), ("material", "Stock", 220),
-            ("cut", "Width × length", 160), ("check", "Cutting check", 450),
+            ("part", "Part / location", 170), ("material", "Stock", 210),
+            ("cut", "Width × taped length", 165), ("check", "Cutting check", 390),
         )
         for key, caption, width in columns:
             self.parts.heading(key, text=caption, anchor="w")
@@ -269,7 +269,9 @@ class BenchWindow(ttk.Frame):
             self.guard_button.state(["disabled"])
             for variable in (self.loss_key, self.start, self.end, self.depth, self.stock, self.lap):
                 variable.set("")
-        self.reading_picker.configure(values=[f"{r.start}–{r.end} mm" for r in survey.readings])
+        self.reading_picker.configure(values=[
+            f"{r.start}–{r.end} mm · {r.contact_mm} mm taped" for r in survey.readings
+        ])
         self.reading_picker.current(0)
         self._load_reading()
         self.selected_x = None
@@ -328,9 +330,11 @@ class BenchWindow(ttk.Frame):
         leaves = {item.key: item.leaf for item in self.fit.survey.losses}
         for part in self.fit.parts:
             location = leaves.get(part.key, "Full spine")
+            extent = f"{part.start}–{part.end} mm axis"
             status = "  ".join(part.problems) if part.problems else "Stock and dimensions accepted"
             self.parts.insert("", "end", iid=part.key, tags=("issue" if part.problems else "ok",), values=(
-                f"{part.key} · {location}", part.material.label, f"{part.width} × {part.length} mm", status,
+                f"{part.key} · {location} · {extent}", part.material.label,
+                f"{part.width} × {part.length} mm", status,
             ))
         self._draw()
 
@@ -353,11 +357,22 @@ class BenchWindow(ttk.Frame):
             canvas.create_text(px, py, text=text, fill=fill, anchor=anchor, font=("TkDefaultFont", 10))
 
         label(18, 24, "SPINE", INK)
+        taped = self.fit.survey.contact_position(height)
         label(x(0), 24, "HEAD / 0 mm")
-        label(x(height), 24, f"TAIL / {height} mm", anchor="e")
+        label(x(height), 24, f"TAIL / {height} mm axis · {taped:.0f} mm taped", anchor="e")
         for y, caption in ((68, "Before repair"), (115, "Trial assembly"), (163, "Mapped losses")):
             label(18, y + 12, caption, INK)
             canvas.create_rectangle(x(0), y, x(height), y + 24, width=0, fill="#e8efeb")
+        # Tick marks where each survey interval's taped length ends: the
+        # losses below and the trial bands above are both placed on this axis,
+        # so a gap keeps the identity its own interval records.
+        taped_cursor = 0
+        for reading in self.fit.survey.readings:
+            taped_cursor += reading.contact_mm
+            if reading.end < height:
+                at = x(reading.end)
+                canvas.create_line(at, 62, at, 192, dash=(2, 2), fill="#a9b8ae")
+                label(at + 2, 158, f"{taped_cursor} mm taped", INK, "w")
         for band in self.fit.bands:
             for y, slack in ((68, band.before_slack), (115, band.slack)):
                 selected = y == 115 and self.selected_x is not None and band.start <= self.selected_x < band.end
@@ -385,10 +400,14 @@ class BenchWindow(ttk.Frame):
 
     def focus_position(self, mm):
         band = next(item for item in self.fit.bands if item.start <= mm < item.end)
+        taped = self.fit.survey.contact_position(band.end) - self.fit.survey.contact_position(band.start)
         self.selected_x = mm
-        self.notice.set(f"{band.start}–{band.end} mm · before {band.before_um} µm · trial {band.trial_um} µm · "
-                        f"layers {band.stack_um} µm ({', '.join(band.part_keys) or 'none'}) · "
-                        f"reserve {band.reserve_um} µm · margin {band.slack:+d} µm")
+        self.notice.set(
+            f"{band.start}–{band.end} mm axis · {taped:.1f} mm taped in this interval · "
+            f"before {band.before_um} µm · trial {band.trial_um} µm · "
+            f"layers {band.stack_um} µm ({', '.join(band.part_keys) or 'none'}) · "
+            f"reserve {band.reserve_um} µm · margin {band.slack:+d} µm"
+        )
         self._draw()
 
     def _export(self):

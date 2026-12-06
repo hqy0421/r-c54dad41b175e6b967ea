@@ -17,6 +17,12 @@ class PartUse:
     shortage_mm: int
     least_slack: int | None
     issues: tuple[str, ...]
+    axis_mm: int = 0
+    cut_mm: float = 0.0
+
+    @property
+    def scale(self) -> float:
+        return self.cut_mm / self.axis_mm if self.axis_mm else 1.0
 
 
 @dataclass(frozen=True)
@@ -39,6 +45,7 @@ def review_fit(fit: Fit):
             part.width, sum(band.end - band.start for band in bands if len(band.part_keys) > 1),
             sum(band.end - band.start for band in bands if band.slack < 0),
             min((band.slack for band in bands), default=None), part.problems,
+            part.axis_length, part.cut_mm,
         ))
     return Inspection(tuple(uses), tuple(band for band in fit.bands if band.slack < 0), fit.survey.height, fit.ready)
 

@@ -37,9 +37,11 @@ def inspection_report(survey, review, accession, conservator):
     header = f"<p>{escape(survey.name)} · {escape(accession)} · {escape(conservator)}</p>"
     state = "<p>Original bench state: " + ("ready to cut" if review.ready else "trial blocked") + ".</p>"
     parts = _table(
-        ("Part", "Stock", "Length × width mm", "Layers overlap mm", "Tight length mm", "Least clearance µm", "Cut notes"),
+        ("Part", "Stock", "Axis × width mm", "Taped length mm", "Tape/axis",
+         "Layers overlap mm", "Tight length mm", "Least clearance µm", "Cut notes"),
         [
-            (row.key, row.stock, f"{row.length} × {row.width}", row.overlap_mm, row.shortage_mm,
+            (row.key, row.stock, f"{row.axis_mm} × {row.width}", row.length,
+             f"{row.scale:.2f}", row.overlap_mm, row.shortage_mm,
              row.least_slack if row.least_slack is not None else "—", "; ".join(row.issues) or "Accepted")
             for row in review.used
         ],
@@ -50,8 +52,10 @@ def inspection_report(survey, review, accession, conservator):
          for row in materials_summary(review)],
     )
     trouble = _table(
-        ("Head–tail mm", "Installed layers", "Clearance µm"),
-        [(f"{band.start}–{band.end}", ", ".join(band.part_keys) or "—", band.slack)
+        ("Axis mm", "Taped mm", "Installed layers", "Clearance µm"),
+        [(f"{band.start}–{band.end}",
+          f"{survey.contact_span(band.start, band.end):.1f}",
+          ", ".join(band.part_keys) or "—", band.slack)
          for band in review.tight_intervals],
     )
     return _document(

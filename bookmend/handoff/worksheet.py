@@ -22,7 +22,7 @@ def make_sheet(job: Job) -> str:
         raise ValueError("Resolve the trial conflicts before cutting stock.")
 
     width = max(140, 16 + sum(max(37, part.width + 8) for part in fit.parts))
-    height = 49 + max((part.length for part in fit.parts), default=10)
+    height = 60 + max((part.length for part in fit.parts), default=10)
     svg = ET.Element("svg", {
         "xmlns": "http://www.w3.org/2000/svg",
         "width": f"{width}mm",
@@ -31,20 +31,24 @@ def make_sheet(job: Job) -> str:
         "font-family": "sans-serif",
     })
     _label(svg, 8, 10, fit.survey.name + " · Repair blanks", 5)
-    summary = f"Spine {fit.survey.height} mm / {job.tension} tension"
+    summary = f"Spine {fit.survey.height} mm axis / {fit.survey.contact_position(fit.survey.height):.0f} mm taped"
+    if job.tension:
+        summary += f" / {job.tension} tension"
     if job.reversible:
         summary += " / reversible interface"
     _label(svg, 8, 17, summary, 3)
+    _label(svg, 8, 21, "Rectangles use each blank's own taped length; spine positions use the straight-rule axis.", 2.6)
     x = 8
+    eta = lambda value: str(round(value, 1)) if isinstance(value, float) else str(value)
     for part in fit.parts:
-        group = _element(svg, "g", id=part.key)
-        _label(group, x, 25, f"{part.key} · {part.material.key}", 3)
-        _label(group, x, 30, f"{part.start}–{part.end} mm on spine", 2.6)
-        _element(group, "rect", x=x, y=33, width=part.width, height=part.length,
+        group = _element(svg, "g", id=part.key, data_cut_mm=eta(part.cut_mm), data_axis_mm=part.axis_length)
+        _label(group, x, 30, f"{part.key} · {part.material.key}", 3)
+        _label(group, x, 35, f"{part.start}–{part.end} mm axis · {part.length} mm taped", 2.6)
+        _element(group, "rect", x=x, y=38, width=part.width, height=part.length,
                  fill="none", stroke="#172d2c", stroke_width="0.25")
         tip = x + part.width / 2
-        end = 33 + part.length - 2
-        _element(group, "path", d=f"M {tip} 35 V {end} m -1 -1 l 1 1 l 1 -1",
+        end = 38 + part.length - 2
+        _element(group, "path", d=f"M {tip} 40 V {end} m -1 -1 l 1 1 l 1 -1",
                  fill="none", stroke="#2d6d62", stroke_width="0.3")
         x += max(37, part.width + 8)
     y = height - 7
